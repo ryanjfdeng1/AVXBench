@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SAMPLE_DIR="$ROOT_DIR/samples"
 TARGET="$SAMPLE_DIR/jfk.wav"
-URL="https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav"
+URL="https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.6/samples/jfk.wav"
 mkdir -p "$SAMPLE_DIR"
 if [[ -s "$TARGET" ]]; then
   echo "Sample already present: $TARGET"

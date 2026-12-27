@@ -32,6 +32,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(whisper_cpp)
 
+# whisper.cpp sets a global runtime output directory for its own tools.
+# Restore AVXBench's executable location to build/.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+
 add_executable(avxbench
     src/main.cpp
     src/benchmark.cpp

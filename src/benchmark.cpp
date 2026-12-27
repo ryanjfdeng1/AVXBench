@@ -57,7 +57,7 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
 
     const AudioBuffer audio = load_pcm16_wav(config.audio_path);
     ggml_backend_load_all();
-    std::cout << "whisper.cpp system: " << whisper_print_system_info() << "\\n";
+    std::cout << "whisper.cpp system: " << whisper_print_system_info() << std::endl;
     whisper_context_params context_params = whisper_context_default_params();
     context_params.use_gpu = (config.backend == Backend::Metal);
 

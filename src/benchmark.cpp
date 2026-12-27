@@ -1,61 +1,144 @@
 #include "avxbench/benchmark.hpp"
+#include "avxbench/wav.hpp"
 
+#include "whisper.h"
+
+#include <algorithm>
 #include <chrono>
-#include <cstdint>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
-#include <sstream>
+#include <memory>
+#include <numeric>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace avxbench {
 namespace {
+using Clock = std::chrono::steady_clock;
 
-double run_once(std::size_t iterations) {
-    // A small deterministic workload to verify the harness, not an AI benchmark.
-    std::vector<std::uint64_t> values(1024, 1);
-    volatile std::uint64_t checksum = 0;
-    const auto start = std::chrono::steady_clock::now();
-
-    for (std::size_t i = 0; i < iterations; ++i) {
-        auto& value = values[i % values.size()];
-        value = value * 1664525ULL + 1013904223ULL;
-        checksum = checksum + value;
+std::string csv_escape(const std::string& value) {
+    std::string out = "\"";
+    for (char c : value) {
+        if (c == '\"') out += "\"\"";
+        else out += c;
     }
-
-    const auto end = std::chrono::steady_clock::now();
-    (void)checksum;
-    return std::chrono::duration<double, std::milli>(end - start).count();
+    return out + "\"";
 }
 
+std::string json_escape(const std::string& value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '\\' || c == '\"') out += '\\';
+        if (c == '\n') out += "\\n";
+        else if (c != '\r') out += c;
+    }
+    return out;
+}
+
+double percentile95(std::vector<double> values) {
+    std::sort(values.begin(), values.end());
+    const auto index = static_cast<std::size_t>(std::ceil(0.95 * values.size())) - 1U;
+    return values[std::min(index, values.size() - 1U)];
+}
 }  // namespace
 
-BenchmarkResult run_smoke_benchmark(const BenchmarkConfig& config) {
-    for (std::size_t i = 0; i < config.warmup; ++i) {
-        (void)run_once(config.iterations);
+std::string backend_name(Backend backend) {
+    return backend == Backend::Cpu ? "cpu" : "metal";
+}
+
+BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
+    if (config.threads < 1 || config.repeats < 1 || config.warmup < 0)
+        throw std::runtime_error("threads/repeats must be positive and warmup cannot be negative");
+
+    const AudioBuffer audio = load_pcm16_wav(config.audio_path);
+    whisper_context_params context_params = whisper_context_default_params();
+    context_params.use_gpu = (config.backend == Backend::Metal);
+
+    const auto load_start = Clock::now();
+    std::unique_ptr<whisper_context, decltype(&whisper_free)> context(
+        whisper_init_from_file_with_params(config.model_path.c_str(), context_params), &whisper_free);
+    const auto load_end = Clock::now();
+    if (!context) throw std::runtime_error("Failed to load model: " + config.model_path);
+
+    whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    params.n_threads = config.threads;
+    params.language = "auto";
+    params.translate = false;
+    params.no_prints = true;
+    params.print_progress = false;
+    params.print_realtime = false;
+    params.print_timestamps = false;
+
+    const auto infer_once = [&]() {
+        const int rc = whisper_full(context.get(), params, audio.samples.data(),
+                                    static_cast<int>(audio.samples.size()));
+        if (rc != 0) throw std::runtime_error("whisper_full failed with code " + std::to_string(rc));
+    };
+
+    for (int i = 0; i < config.warmup; ++i) infer_once();
+    std::vector<double> timings;
+    timings.reserve(static_cast<std::size_t>(config.repeats));
+    for (int i = 0; i < config.repeats; ++i) {
+        const auto start = Clock::now();
+        infer_once();
+        const auto end = Clock::now();
+        timings.push_back(std::chrono::duration<double, std::milli>(end - start).count());
     }
 
-    const double elapsed_ms = run_once(config.iterations);
-    const double elapsed_seconds = elapsed_ms / 1000.0;
-
+    const double total = std::accumulate(timings.begin(), timings.end(), 0.0);
+    const double mean = total / static_cast<double>(timings.size());
     BenchmarkResult result;
-    result.elapsed_ms = elapsed_ms;
-    result.iterations = config.iterations;
-    result.operations_per_second =
-        elapsed_seconds > 0.0
-            ? static_cast<double>(config.iterations) / elapsed_seconds
-            : 0.0;
+    result.model_name = config.model_name;
+    result.backend = backend_name(config.backend);
+    result.model_path = config.model_path;
+    result.audio_path = config.audio_path;
+    result.model_load_ms = std::chrono::duration<double, std::milli>(load_end - load_start).count();
+    result.audio_duration_seconds = audio.duration_seconds();
+    result.mean_inference_ms = mean;
+    result.min_inference_ms = *std::min_element(timings.begin(), timings.end());
+    result.max_inference_ms = *std::max_element(timings.begin(), timings.end());
+    result.p95_inference_ms = percentile95(timings);
+    result.rtf = (mean / 1000.0) / result.audio_duration_seconds;
+    result.threads = config.threads;
+    result.warmup = config.warmup;
+    result.repeats = config.repeats;
     return result;
 }
 
-std::string format_result(const BenchmarkResult& result) {
-    std::ostringstream output;
-    output << std::fixed << std::setprecision(3)
-           << "Smoke benchmark (synthetic workload)\n"
-           << "Iterations: " << result.iterations << "\n"
-           << "Elapsed: " << result.elapsed_ms << " ms\n"
-           << std::setprecision(1)
-           << "Throughput: " << result.operations_per_second
-           << " operations/s\n";
-    return output.str();
-}
+void append_result(const BenchmarkResult& r, const std::string& output_dir) {
+    namespace fs = std::filesystem;
+    fs::create_directories(output_dir);
+    const fs::path csv_path = fs::path(output_dir) / "benchmarks.csv";
+    const bool header = !fs::exists(csv_path) || fs::file_size(csv_path) == 0;
+    std::ofstream csv(csv_path, std::ios::app);
+    if (!csv) throw std::runtime_error("Cannot write " + csv_path.string());
+    if (header) csv << "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,rtf\n";
+    csv << csv_escape(r.model_name) << ',' << csv_escape(r.backend) << ',' << csv_escape(r.audio_path)
+        << ',' << r.threads << ',' << r.warmup << ',' << r.repeats
+        << ',' << std::fixed << std::setprecision(3) << r.model_load_ms
+        << ',' << r.audio_duration_seconds << ',' << r.mean_inference_ms
+        << ',' << r.min_inference_ms << ',' << r.max_inference_ms
+        << ',' << r.p95_inference_ms << ',' << r.rtf << '\n';
 
+    const fs::path jsonl_path = fs::path(output_dir) / "benchmarks.jsonl";
+    std::ofstream jsonl(jsonl_path, std::ios::app);
+    if (!jsonl) throw std::runtime_error("Cannot write " + jsonl_path.string());
+    jsonl << std::fixed << std::setprecision(6)
+          << "{\"schema_version\":1"
+          << ",\"model\":\"" << json_escape(r.model_name) << "\""
+          << ",\"backend\":\"" << json_escape(r.backend) << "\""
+          << ",\"model_path\":\"" << json_escape(r.model_path) << "\""
+          << ",\"audio_path\":\"" << json_escape(r.audio_path) << "\""
+          << ",\"threads\":" << r.threads << ",\"warmup\":" << r.warmup
+          << ",\"repeats\":" << r.repeats << ",\"model_load_ms\":" << r.model_load_ms
+          << ",\"audio_duration_seconds\":" << r.audio_duration_seconds
+          << ",\"mean_inference_ms\":" << r.mean_inference_ms
+          << ",\"min_inference_ms\":" << r.min_inference_ms
+          << ",\"max_inference_ms\":" << r.max_inference_ms
+          << ",\"p95_inference_ms\":" << r.p95_inference_ms
+          << ",\"rtf\":" << r.rtf << "}\n";
+}
 }  // namespace avxbench

@@ -1,0 +1,10 @@
+/build/
+/cmake-build-*/
+/.cache/
+.DS_Store
+*.wav
+*.mp3
+*.m4a
+*.flac
+/results/*
+!/results/.gitkeep

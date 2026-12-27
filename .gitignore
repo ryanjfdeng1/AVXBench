@@ -6,5 +6,6 @@
 *.mp3
 *.m4a
 *.flac
-/results/*
-!/results/.gitkeep
+/models/
+results/*
+!results/.gitkeep

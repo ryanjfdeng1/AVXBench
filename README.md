@@ -2,55 +2,46 @@
 
 Cross-platform Audio AI Inference Benchmark & Optimization.
 
-AVXBench is a C++17 project for measuring and improving audio AI inference performance across CPU and accelerator backends. The first target is reproducible benchmarking of whisper.cpp on Apple Silicon (CPU and Metal).
+AVXBench is a C++17 benchmark harness for audio AI inference. Stage 1 integrates [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and establishes a reproducible tiny/base CPU/Metal baseline on Apple Silicon.
 
-## Project status
+## Current status
 
-**Stage 0 — project scaffold.** The current executable is a synthetic smoke benchmark. Whisper model loading and inference are not integrated yet.
-
-## Goals
-
-- Establish a reproducible benchmark harness.
-- Measure model loading time, inference latency, real-time factor (RTF), latency distribution, and peak memory where available.
-- Compare CPU and accelerator backends under controlled conditions.
-- Explore threading, SIMD, memory use, and backend-specific optimization.
-- Keep the core benchmark and result format extensible to CUDA and other accelerators.
+- [x] C++17 CLI and CMake scaffold
+- [x] whisper.cpp C API integration via CMake FetchContent (pinned to v1.9.6)
+- [x] CPU and Metal backend selection
+- [x] WAV input validation (16 kHz, mono, PCM16)
+- [x] CSV and JSONL result recording
+- [ ] Verify dependency build and benchmark execution on target Mac
+- [ ] Add peak-memory sampling and environment metadata
 
 ## Build
 
-Requirements: CMake 3.20+, a C++17 compiler, and optionally Ninja.
+Requirements: CMake 3.20+, Git, and a C++17 compiler. On macOS, install Xcode Command Line Tools; Ninja is recommended.
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-./build/avxbench --help
-./build/avxbench --iterations 1000000 --warmup 2
 ```
 
-## Benchmark discipline
+On Apple platforms, the build enables ggml Metal support. CPU runs disable GPU use; Metal runs request GPU use. Confirm Metal availability in runtime output before treating a result as a Metal measurement.
 
-For comparable results, record the hardware, OS, compiler, build type, backend, model, audio sample, decoding parameters, thread count, warmup count, and iteration count. Do not compare runs with different configurations as if they were equivalent.
+## Download models and test audio
 
-RTF is defined as:
-
+```bash
+bash scripts/download_models.sh
+bash scripts/download_sample.sh
 ```
-RTF = inference_time_seconds / audio_duration_seconds
+
+This downloads the tiny/base ggml models and the upstream JFK WAV sample. Large model and audio files are not stored in Git.
+
+## Run all four combinations
+
+```bash
+./build/avxbench --model both --backend both --audio samples/jfk.wav --threads 4 --warmup 1 --repeats 3
 ```
 
-An RTF below 1.0 means inference completed faster than the audio duration.
+Results are appended to `results/benchmarks.csv` and `results/benchmarks.jsonl`.
 
-## Repository layout
+See [docs/stage-1.md](docs/stage-1.md) for setup, methodology, supported audio format, and troubleshooting. See [docs/roadmap.md](docs/roadmap.md) for future work.
 
-- `include/avxbench/` — public headers
-- `src/` — benchmark executable and implementation
-- `benchmarks/` — benchmark configurations
-- `docs/` — roadmap and result schema
-- `results/` — reserved for benchmark output (large result files are ignored)
-
-## Roadmap
-
-See [docs/roadmap.md](docs/roadmap.md).
-
-## License
-
-TBD. Add a license before accepting external contributions.
+RTF = inference time in seconds / input audio duration in seconds. RTF below 1.0 means faster than real-time.

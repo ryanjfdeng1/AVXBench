@@ -1,18 +1,32 @@
 {
-  "status": "example_configuration_not_measured",
+  "status": "configuration_ready_measurements_pending",
+  "dependency": {
+    "name": "whisper.cpp",
+    "version": "v1.9.6"
+  },
   "target": {
     "device": "Apple Silicon Mac",
     "memory_gb": 8
   },
   "models": ["tiny", "base"],
   "backends": ["cpu", "metal"],
-  "thread_counts": [1, 2, 4, 8],
+  "threads": 4,
+  "warmup_runs": 1,
+  "measured_repetitions": 3,
+  "input": {
+    "format": "WAV PCM16",
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "sample": "samples/jfk.wav"
+  },
   "metrics": [
     "model_load_time_ms",
-    "inference_time_ms",
+    "mean_inference_time_ms",
+    "min_inference_time_ms",
+    "max_inference_time_ms",
+    "p95_inference_time_ms",
     "audio_duration_seconds",
-    "rtf",
-    "peak_memory_mb"
+    "rtf"
   ],
-  "notes": "Template only. No measurements have been collected."
+  "notes": "Configuration only. No performance measurements have been collected yet."
 }

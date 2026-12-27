@@ -5,18 +5,38 @@
 
 namespace avxbench {
 
+enum class Backend { Cpu, Metal };
+
 struct BenchmarkConfig {
-    std::size_t iterations = 1000000;
-    std::size_t warmup = 2;
+    std::string model_name;
+    std::string model_path;
+    std::string audio_path;
+    std::string output_dir = "results";
+    Backend backend = Backend::Cpu;
+    int threads = 4;
+    int warmup = 1;
+    int repeats = 3;
 };
 
 struct BenchmarkResult {
-    double elapsed_ms = 0.0;
-    double operations_per_second = 0.0;
-    std::size_t iterations = 0;
+    std::string model_name;
+    std::string backend;
+    std::string model_path;
+    std::string audio_path;
+    double model_load_ms = 0.0;
+    double audio_duration_seconds = 0.0;
+    double mean_inference_ms = 0.0;
+    double min_inference_ms = 0.0;
+    double max_inference_ms = 0.0;
+    double p95_inference_ms = 0.0;
+    double rtf = 0.0;
+    int threads = 0;
+    int warmup = 0;
+    int repeats = 0;
 };
 
-BenchmarkResult run_smoke_benchmark(const BenchmarkConfig& config);
-std::string format_result(const BenchmarkResult& result);
+BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config);
+void append_result(const BenchmarkResult& result, const std::string& output_dir);
+std::string backend_name(Backend backend);
 
 }  // namespace avxbench

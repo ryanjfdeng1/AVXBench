@@ -4,25 +4,26 @@
 - [x] C++17 command-line executable
 - [x] CMake build
 - [x] Synthetic smoke benchmark to validate the harness
-- [ ] Verify build on the target Mac
+- [x] Verify initial build on Apple Silicon Mac
 
 ## Stage 1 — whisper.cpp baseline
-- Pin a whisper.cpp version or commit.
-- Add an optional dependency integration (documented build path first).
-- Benchmark tiny and base models on CPU.
-- Record model load time, transcription time, audio duration, RTF, and peak memory where available.
-- Add repeat runs and summary statistics.
+- [x] Pin whisper.cpp release and integrate its C API through CMake FetchContent
+- [x] Add tiny/base and CPU/Metal benchmark matrix
+- [x] Add PCM16 WAV input validation
+- [x] Record load time, inference latency statistics, and RTF to CSV/JSONL
+- [ ] Verify dependency build and all four benchmark combinations on target Mac
+- [ ] Capture host/compiler/dependency metadata and peak memory
 
-## Stage 2 — Apple Silicon
-- Add and verify the Metal backend.
-- Compare CPU and Metal with identical model, audio, and decoding parameters.
-- Record hardware/software environment and thread count.
+## Stage 2 — Apple Silicon profiling
+- [ ] Add reliable Metal runtime/backend verification to each result
+- [ ] Compare thread counts and repeated-run stability
+- [ ] Profile CPU, Metal, and memory bottlenecks
 
 ## Stage 3 — profiling and optimization
-- Profile hot paths and memory allocations.
-- Explore thread scheduling, SIMD, batching, and memory layout.
-- Require correctness checks alongside every performance comparison.
+- [ ] Profile hot paths and memory allocations
+- [ ] Explore thread scheduling, SIMD, batching, and memory layout
+- [ ] Require correctness checks alongside every performance comparison
 
 ## Stage 4 — portability
-- Add backend adapters and documented build presets.
-- Explore CUDA and other accelerator backends when suitable hardware and SDKs are available.
+- [ ] Add backend adapters and documented build presets
+- [ ] Explore CUDA and other accelerator backends when suitable hardware and SDKs are available

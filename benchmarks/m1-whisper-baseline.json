@@ -1,0 +1,18 @@
+{
+  "status": "example_configuration_not_measured",
+  "target": {
+    "device": "Apple Silicon Mac",
+    "memory_gb": 8
+  },
+  "models": ["tiny", "base"],
+  "backends": ["cpu", "metal"],
+  "thread_counts": [1, 2, 4, 8],
+  "metrics": [
+    "model_load_time_ms",
+    "inference_time_ms",
+    "audio_duration_seconds",
+    "rtf",
+    "peak_memory_mb"
+  ],
+  "notes": "Template only. No measurements have been collected."
+}

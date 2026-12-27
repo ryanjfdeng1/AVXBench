@@ -2,6 +2,7 @@
 #include "avxbench/wav.hpp"
 
 #include "whisper.h"
+#include "ggml-backend.h"
 
 #include <algorithm>
 #include <chrono>
@@ -54,6 +55,7 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
         throw std::runtime_error("threads/repeats must be positive and warmup cannot be negative");
 
     const AudioBuffer audio = load_pcm16_wav(config.audio_path);
+    ggml_backend_load_all();
     whisper_context_params context_params = whisper_context_default_params();
     context_params.use_gpu = (config.backend == Backend::Metal);
 

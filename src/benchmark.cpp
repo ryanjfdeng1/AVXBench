@@ -71,7 +71,6 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
     params.n_threads = config.threads;
     params.language = "auto";
     params.translate = false;
-    params.no_prints = true;
     params.print_progress = false;
     params.print_realtime = false;
     params.print_timestamps = false;

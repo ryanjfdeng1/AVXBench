@@ -28,6 +28,9 @@ struct BenchmarkResult {
     double mean_inference_ms = 0.0;
     double min_inference_ms = 0.0;
     double max_inference_ms = 0.0;
+    double median_inference_ms = 0.0;
+    double stddev_inference_ms = 0.0;
+    double cv_inference_percent = 0.0;
     double p95_inference_ms = 0.0;
     double rtf = 0.0;
     int threads = 0;

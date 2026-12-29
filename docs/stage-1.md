@@ -73,7 +73,9 @@ Each run appends one record to:
 Metrics:
 - model load time (ms), measured separately from inference
 - audio duration (seconds)
-- mean, min, max, and P95 inference time (ms)
+- mean, median, min, max, sample standard deviation, coefficient of variation (CV), and P95 inference time (ms)
+- P95 uses the nearest-rank method: sorted sample at rank ceil(0.95 × N); with 10 samples, P95 is the maximum
+- CV = sample standard deviation / mean × 100%, useful for comparing run-to-run variability
 - RTF = mean inference time / audio duration
 - model, backend, audio path, thread count, warmup count, repeat count
 
@@ -84,7 +86,8 @@ Peak memory is not yet measured in this stage. It will be added with a platform-
 - Use the same audio file, model file, thread count, and decoding settings for CPU and Metal.
 - Keep the Mac connected to power and close heavy background workloads.
 - The first run is excluded from measured samples when warmup is enabled.
-- Run at least 3 measured repetitions; use 5–10 for more stable comparisons.
+- Use at least 10 measured repetitions for exploratory comparisons. For a more stable estimate, use 30 or more; P95 is more informative with 100 or more samples.
+- The reported standard deviation is the sample standard deviation (Bessel-corrected).
 - RTF below 1.0 means inference is faster than the input audio duration.
 - Do not compare results across different machines or materially different software builds without recording those differences.
 

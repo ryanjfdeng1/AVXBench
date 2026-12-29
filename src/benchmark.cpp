@@ -158,7 +158,7 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
     }
     std::ofstream csv(csv_path, std::ios::app);
     if (!csv) throw std::runtime_error("Cannot write " + csv_path.string());
-    if (header) csv << csv_header << '\\n';
+    if (header) csv << csv_header << '\n';
     csv << csv_escape(r.model_name) << ',' << csv_escape(r.backend) << ',' << csv_escape(r.audio_path)
         << ',' << r.threads << ',' << r.warmup << ',' << r.repeats
         << ',' << std::fixed << std::setprecision(3) << r.model_load_ms

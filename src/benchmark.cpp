@@ -40,7 +40,16 @@ std::string json_escape(const std::string& value) {
     return out;
 }
 
+double median(std::vector<double> values) {
+    std::sort(values.begin(), values.end());
+    const std::size_t middle = values.size() / 2U;
+    if (values.size() % 2U == 0U)
+        return (values[middle - 1U] + values[middle]) / 2.0;
+    return values[middle];
+}
+
 double percentile95(std::vector<double> values) {
+    // Nearest-rank percentile: for 10 samples P95 is the maximum.
     std::sort(values.begin(), values.end());
     const auto index = static_cast<std::size_t>(std::ceil(0.95 * values.size())) - 1U;
     return values[std::min(index, values.size() - 1U)];
@@ -93,6 +102,15 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
 
     const double total = std::accumulate(timings.begin(), timings.end(), 0.0);
     const double mean = total / static_cast<double>(timings.size());
+    double squared_deviation_sum = 0.0;
+    for (const double timing : timings) {
+        const double deviation = timing - mean;
+        squared_deviation_sum += deviation * deviation;
+    }
+    // Sample standard deviation (Bessel-corrected); zero for a single sample.
+    const double stddev = timings.size() > 1U
+        ? std::sqrt(squared_deviation_sum / static_cast<double>(timings.size() - 1U))
+        : 0.0;
     BenchmarkResult result;
     result.model_name = config.model_name;
     result.backend = backend_name(config.backend);
@@ -103,6 +121,9 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
     result.mean_inference_ms = mean;
     result.min_inference_ms = *std::min_element(timings.begin(), timings.end());
     result.max_inference_ms = *std::max_element(timings.begin(), timings.end());
+    result.median_inference_ms = median(timings);
+    result.stddev_inference_ms = stddev;
+    result.cv_inference_percent = mean > 0.0 ? (stddev / mean) * 100.0 : 0.0;
     result.p95_inference_ms = percentile95(timings);
     result.rtf = (mean / 1000.0) / result.audio_duration_seconds;
     result.threads = config.threads;
@@ -118,19 +139,21 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
     const bool header = !fs::exists(csv_path) || fs::file_size(csv_path) == 0;
     std::ofstream csv(csv_path, std::ios::app);
     if (!csv) throw std::runtime_error("Cannot write " + csv_path.string());
-    if (header) csv << "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,rtf\n";
+    if (header) csv << "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,median_inference_ms,stddev_inference_ms,cv_inference_percent,rtf\n";
     csv << csv_escape(r.model_name) << ',' << csv_escape(r.backend) << ',' << csv_escape(r.audio_path)
         << ',' << r.threads << ',' << r.warmup << ',' << r.repeats
         << ',' << std::fixed << std::setprecision(3) << r.model_load_ms
         << ',' << r.audio_duration_seconds << ',' << r.mean_inference_ms
         << ',' << r.min_inference_ms << ',' << r.max_inference_ms
-        << ',' << r.p95_inference_ms << ',' << r.rtf << '\n';
+        << ',' << r.p95_inference_ms << ',' << r.median_inference_ms
+        << ',' << r.stddev_inference_ms << ',' << r.cv_inference_percent
+        << ',' << r.rtf << '\n';
 
     const fs::path jsonl_path = fs::path(output_dir) / "benchmarks.jsonl";
     std::ofstream jsonl(jsonl_path, std::ios::app);
     if (!jsonl) throw std::runtime_error("Cannot write " + jsonl_path.string());
     jsonl << std::fixed << std::setprecision(6)
-          << "{\"schema_version\":1"
+          << "{\"schema_version\":2"
           << ",\"model\":\"" << json_escape(r.model_name) << "\""
           << ",\"backend\":\"" << json_escape(r.backend) << "\""
           << ",\"model_path\":\"" << json_escape(r.model_path) << "\""
@@ -142,6 +165,9 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
           << ",\"min_inference_ms\":" << r.min_inference_ms
           << ",\"max_inference_ms\":" << r.max_inference_ms
           << ",\"p95_inference_ms\":" << r.p95_inference_ms
+          << ",\"median_inference_ms\":" << r.median_inference_ms
+          << ",\"stddev_inference_ms\":" << r.stddev_inference_ms
+          << ",\"cv_inference_percent\":" << r.cv_inference_percent
           << ",\"rtf\":" << r.rtf << "}\n";
 }
 }  // namespace avxbench

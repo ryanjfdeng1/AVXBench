@@ -136,10 +136,29 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
     namespace fs = std::filesystem;
     fs::create_directories(output_dir);
     const fs::path csv_path = fs::path(output_dir) / "benchmarks.csv";
-    const bool header = !fs::exists(csv_path) || fs::file_size(csv_path) == 0;
+    const std::string csv_header =
+        "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,"
+        "mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,"
+        "median_inference_ms,stddev_inference_ms,cv_inference_percent,rtf";
+    bool header = !fs::exists(csv_path) || fs::file_size(csv_path) == 0;
+    if (!header) {
+        std::ifstream existing(csv_path);
+        std::string first_line;
+        std::getline(existing, first_line);
+        if (first_line != csv_header) {
+            const fs::path legacy_path = fs::path(output_dir) / "benchmarks_v1.csv";
+            if (fs::exists(legacy_path))
+                throw std::runtime_error("CSV schema changed and " + legacy_path.string() +
+                                         " already exists. Archive the old benchmarks.csv manually, "
+                                         "then rerun to create a schema-v2 CSV.");
+            fs::rename(csv_path, legacy_path);
+            header = true;
+            std::cout << "Archived legacy CSV results to " << legacy_path.string() << std::endl;
+        }
+    }
     std::ofstream csv(csv_path, std::ios::app);
     if (!csv) throw std::runtime_error("Cannot write " + csv_path.string());
-    if (header) csv << "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,median_inference_ms,stddev_inference_ms,cv_inference_percent,rtf\n";
+    if (header) csv << csv_header << '\\n';
     csv << csv_escape(r.model_name) << ',' << csv_escape(r.backend) << ',' << csv_escape(r.audio_path)
         << ',' << r.threads << ',' << r.warmup << ',' << r.repeats
         << ',' << std::fixed << std::setprecision(3) << r.model_load_ms

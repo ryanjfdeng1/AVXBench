@@ -70,6 +70,8 @@ Each run appends one record to:
 - `results/benchmarks.csv` — spreadsheet-friendly table
 - `results/benchmarks.jsonl` — one JSON object per line
 
+When the application encounters an existing CSV with the older column layout, it preserves it as `benchmarks_v1.csv` and starts a new schema-v2 `benchmarks.csv`. Existing JSONL records remain in place; each line carries its own `schema_version`.
+
 Metrics:
 - model load time (ms), measured separately from inference
 - audio duration (seconds)

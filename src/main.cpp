@@ -100,6 +100,10 @@ int main(int argc, char** argv) {
                 std::cout << "Model load: " << result.model_load_ms << " ms\n"
                           << "Audio duration: " << result.audio_duration_seconds << " s\n"
                           << "Mean inference: " << result.mean_inference_ms << " ms\n"
+                          << "Median inference: " << result.median_inference_ms << " ms\n"
+                          << "Stddev: " << result.stddev_inference_ms << " ms\n"
+                          << "CV: " << result.cv_inference_percent << "%\n"
+                          << "P95 inference: " << result.p95_inference_ms << " ms\n"
                           << "RTF: " << result.rtf << "\n";
             }
         }

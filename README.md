@@ -11,6 +11,7 @@ AVXBench is a C++17 benchmark harness for audio AI inference. Stage 1 integrates
 - [x] CPU and Metal backend selection
 - [x] WAV input validation (16 kHz, mono, PCM16)
 - [x] CSV and JSONL result recording
+- [x] Mean, median, min, max, P95, standard deviation, and coefficient of variation metrics
 - [ ] Verify dependency build and benchmark execution on target Mac
 - [ ] Add peak-memory sampling and environment metadata
 
@@ -40,7 +41,7 @@ This downloads the tiny/base ggml models and the upstream JFK WAV sample. Large 
 ./build/avxbench --model both --backend both --audio samples/jfk.wav --threads 4 --warmup 1 --repeats 3
 ```
 
-Results are appended to `results/benchmarks.csv` and `results/benchmarks.jsonl`.
+Results are appended to `results/benchmarks.csv` and `results/benchmarks.jsonl`. JSONL records use schema version 2 and retain the existing fields while adding median, sample standard deviation, and coefficient of variation (CV). P95 uses the nearest-rank method; with 10 measured runs it equals the maximum, so use 30+ repetitions for more stable comparisons and preferably 100+ when P95 is a key metric.
 
 See [docs/stage-1.md](docs/stage-1.md) for setup, methodology, supported audio format, and troubleshooting. See [docs/roadmap.md](docs/roadmap.md) for future work.
 

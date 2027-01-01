@@ -66,7 +66,18 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
 
     const AudioBuffer audio = load_pcm16_wav(config.audio_path);
     ggml_backend_load_all();
+    ggml_backend_reg_t metal_reg = ggml_backend_reg_by_name("Metal");
+    std::string metal_device;
+    if (metal_reg != nullptr && ggml_backend_reg_dev_count(metal_reg) > 0U) {
+        ggml_backend_dev_t device = ggml_backend_reg_dev_get(metal_reg, 0U);
+        if (device != nullptr && ggml_backend_dev_name(device) != nullptr)
+            metal_device = ggml_backend_dev_name(device);
+    }
+    const bool metal_available = !metal_device.empty();
     std::cout << "whisper.cpp system: " << whisper_print_system_info() << std::endl;
+    std::cout << "Metal device: " << (metal_available ? metal_device : "not available") << std::endl;
+    if (config.backend == Backend::Metal && !metal_available)
+        throw std::runtime_error("Metal requested, but no Metal backend device was registered");
     whisper_context_params context_params = whisper_context_default_params();
     context_params.use_gpu = (config.backend == Backend::Metal);
 
@@ -114,6 +125,9 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
     BenchmarkResult result;
     result.model_name = config.model_name;
     result.backend = backend_name(config.backend);
+    result.metal_available = metal_available;
+    result.metal_device = metal_device;
+    result.backend_verified = (config.backend == Backend::Cpu) || metal_available;
     result.model_path = config.model_path;
     result.audio_path = config.audio_path;
     result.model_load_ms = std::chrono::duration<double, std::milli>(load_end - load_start).count();
@@ -139,14 +153,14 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
     const std::string csv_header =
         "model,backend,audio,threads,warmup,repeats,model_load_ms,audio_duration_s,"
         "mean_inference_ms,min_inference_ms,max_inference_ms,p95_inference_ms,"
-        "median_inference_ms,stddev_inference_ms,cv_inference_percent,rtf";
+        "median_inference_ms,stddev_inference_ms,cv_inference_percent,rtf,metal_available,metal_device,backend_verified";
     bool header = !fs::exists(csv_path) || fs::file_size(csv_path) == 0;
     if (!header) {
         std::ifstream existing(csv_path);
         std::string first_line;
         std::getline(existing, first_line);
         if (first_line != csv_header) {
-            const fs::path legacy_path = fs::path(output_dir) / "benchmarks_v1.csv";
+            const fs::path legacy_path = fs::path(output_dir) / "benchmarks_v2.csv";
             if (fs::exists(legacy_path))
                 throw std::runtime_error("CSV schema changed and " + legacy_path.string() +
                                          " already exists. Archive the old benchmarks.csv manually, "
@@ -166,7 +180,8 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
         << ',' << r.min_inference_ms << ',' << r.max_inference_ms
         << ',' << r.p95_inference_ms << ',' << r.median_inference_ms
         << ',' << r.stddev_inference_ms << ',' << r.cv_inference_percent
-        << ',' << r.rtf << '\n';
+        << ',' << r.rtf << ',' << (r.metal_available ? "true" : "false")
+        << ',' << csv_escape(r.metal_device) << ',' << (r.backend_verified ? "true" : "false") << '\n';
 
     const fs::path jsonl_path = fs::path(output_dir) / "benchmarks.jsonl";
     std::ofstream jsonl(jsonl_path, std::ios::app);

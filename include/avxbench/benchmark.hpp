@@ -21,6 +21,9 @@ struct BenchmarkConfig {
 struct BenchmarkResult {
     std::string model_name;
     std::string backend;
+    bool metal_available = false;
+    std::string metal_device;
+    bool backend_verified = false;
     std::string model_path;
     std::string audio_path;
     double model_load_ms = 0.0;

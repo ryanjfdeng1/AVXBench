@@ -187,7 +187,7 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
     std::ofstream jsonl(jsonl_path, std::ios::app);
     if (!jsonl) throw std::runtime_error("Cannot write " + jsonl_path.string());
     jsonl << std::fixed << std::setprecision(6)
-          << "{\"schema_version\":2"
+          << "{\"schema_version\":3"
           << ",\"model\":\"" << json_escape(r.model_name) << "\""
           << ",\"backend\":\"" << json_escape(r.backend) << "\""
           << ",\"model_path\":\"" << json_escape(r.model_path) << "\""
@@ -202,6 +202,9 @@ void append_result(const BenchmarkResult& r, const std::string& output_dir) {
           << ",\"median_inference_ms\":" << r.median_inference_ms
           << ",\"stddev_inference_ms\":" << r.stddev_inference_ms
           << ",\"cv_inference_percent\":" << r.cv_inference_percent
-          << ",\"rtf\":" << r.rtf << "}\n";
+          << ",\"rtf\":" << r.rtf
+          << ",\"metal_available\":" << (r.metal_available ? "true" : "false")
+          << ",\"metal_device\":\"" << json_escape(r.metal_device) << "\""
+          << ",\"backend_verified\":" << (r.backend_verified ? "true" : "false") << "}\n";
 }
 }  // namespace avxbench

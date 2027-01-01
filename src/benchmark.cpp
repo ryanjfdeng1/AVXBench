@@ -78,7 +78,9 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
 
     // whisper.cpp may initialize/register the Metal device while loading the context.
     // Query the backend registry only after context initialization has completed.
-    ggml_backend_reg_t metal_reg = ggml_backend_reg_by_name("Metal");
+    // ggml's Metal backend registry is named "MTL" (not "Metal") in
+    // whisper.cpp v1.9.6. Device names are exposed separately as MTL0, MTL1, ...
+    ggml_backend_reg_t metal_reg = ggml_backend_reg_by_name("MTL");
     std::string metal_device;
     if (metal_reg != nullptr && ggml_backend_reg_dev_count(metal_reg) > 0U) {
         ggml_backend_dev_t device = ggml_backend_reg_dev_get(metal_reg, 0U);

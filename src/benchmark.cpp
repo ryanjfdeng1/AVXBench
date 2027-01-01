@@ -66,18 +66,7 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
 
     const AudioBuffer audio = load_pcm16_wav(config.audio_path);
     ggml_backend_load_all();
-    ggml_backend_reg_t metal_reg = ggml_backend_reg_by_name("Metal");
-    std::string metal_device;
-    if (metal_reg != nullptr && ggml_backend_reg_dev_count(metal_reg) > 0U) {
-        ggml_backend_dev_t device = ggml_backend_reg_dev_get(metal_reg, 0U);
-        if (device != nullptr && ggml_backend_dev_name(device) != nullptr)
-            metal_device = ggml_backend_dev_name(device);
-    }
-    const bool metal_available = !metal_device.empty();
     std::cout << "whisper.cpp system: " << whisper_print_system_info() << std::endl;
-    std::cout << "Metal device: " << (metal_available ? metal_device : "not available") << std::endl;
-    if (config.backend == Backend::Metal && !metal_available)
-        throw std::runtime_error("Metal requested, but no Metal backend device was registered");
     whisper_context_params context_params = whisper_context_default_params();
     context_params.use_gpu = (config.backend == Backend::Metal);
 
@@ -86,6 +75,20 @@ BenchmarkResult run_whisper_benchmark(const BenchmarkConfig& config) {
         whisper_init_from_file_with_params(config.model_path.c_str(), context_params), &whisper_free);
     const auto load_end = Clock::now();
     if (!context) throw std::runtime_error("Failed to load model: " + config.model_path);
+
+    // whisper.cpp may initialize/register the Metal device while loading the context.
+    // Query the backend registry only after context initialization has completed.
+    ggml_backend_reg_t metal_reg = ggml_backend_reg_by_name("Metal");
+    std::string metal_device;
+    if (metal_reg != nullptr && ggml_backend_reg_dev_count(metal_reg) > 0U) {
+        ggml_backend_dev_t device = ggml_backend_reg_dev_get(metal_reg, 0U);
+        if (device != nullptr && ggml_backend_dev_name(device) != nullptr)
+            metal_device = ggml_backend_dev_name(device);
+    }
+    const bool metal_available = !metal_device.empty();
+    std::cout << "Metal device: " << (metal_available ? metal_device : "not available") << std::endl;
+    if (config.backend == Backend::Metal && !metal_available)
+        throw std::runtime_error("Metal requested, but no Metal backend device was registered after model initialization");
 
     whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.n_threads = config.threads;
